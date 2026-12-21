@@ -16,7 +16,7 @@
     "acadrust-js": "file:../craft-apps/cadcraft/js/acadrust-js",
     "dwg-json": "file:../craft-apps/cadcraft/js/dwg-json",
     "dxf-parser": "^1.1.2",
-    "next": "16.4.1",
+    "next": "16.5.3",
     "openai": "^6.0.0",
     "postgres": "^3.4.7",
     "react": "^19.2.0",
