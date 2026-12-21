@@ -37,4 +37,16 @@ describe('plantas em blocos DWG',()=>{
     expect(openings[1].start.x).toBeCloseTo(105)
     expect(openings[1].end.x).toBeCloseTo(106.4)
   })
+  it('usa a posição fechada das duas folhas quando os arcos se encontram',()=>{
+    const document={modelSpace:{entities:[{handleHex:'I1',type:'INSERT',geometry:{blockHandleHex:'ROOT',insertionPoint:{x:0,y:0}}}]},layouts:[],blocks:[
+      {handleHex:'ROOT',name:'PAV',base:{x:0,y:0},entities:[
+        {handleHex:'D1',type:'INSERT',layerName:'ARQ-POR-002',geometry:{blockHandleHex:'LEAF1',insertionPoint:{x:0,y:0}}},
+        {handleHex:'D2',type:'INSERT',layerName:'ARQ-POR-002',geometry:{blockHandleHex:'LEAF2',insertionPoint:{x:2,y:0}}}]},
+      {handleHex:'LEAF1',name:'*U',base:{x:0,y:0},entities:[{handleHex:'A1',type:'ARC',layerName:'ARQ-PRJ',geometry:{center:{x:0,y:0},radius:1,startAngle:-Math.PI/2,endAngle:0}}]},
+      {handleHex:'LEAF2',name:'*U',base:{x:0,y:0},entities:[{handleHex:'A2',type:'ARC',layerName:'ARQ-PRJ',geometry:{center:{x:0,y:0},radius:1,startAngle:-Math.PI/2,endAngle:Math.PI}}]},
+    ]} as unknown as DwgDocument
+    const openings=findDwgOpeningInserts(document,'I1',projectDwgPlan(document,'I1'))
+    expect(openings.map(item=>item.end.x)).toEqual([1,1])
+    for(const opening of openings)expect(opening.end.y).toBeCloseTo(0)
+  })
 })

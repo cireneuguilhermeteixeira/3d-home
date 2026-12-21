@@ -70,7 +70,8 @@ export function integrateDwgOpeningsIntoWalls(document:ProjectDocument){
       const center={x:(gap.start.x+gap.end.x)/2,y:(gap.start.y+gap.end.y)/2}
       const vx=(gap.end.x-gap.start.x)/gap.width,vy=(gap.end.y-gap.start.y)/gap.width
       return {gap,distance:distance(center,opening.center),alignment:Math.abs(ux*vx+uy*vy),score:distance(center,opening.center)+Math.abs(gap.width-openingWidth)*0.18}
-    }).filter(candidate=>candidate.distance<Math.max(0.9,candidate.gap.width/2+0.25)&&candidate.alignment>0.92)
+    }).filter(candidate=>candidate.distance<0.35&&candidate.alignment>0.92&&
+      candidate.gap.width>=openingWidth*0.75&&candidate.gap.width<=openingWidth*(opening.type==='DOOR'?2.2:1.25))
       .sort((a,b)=>a.score-b.score)
     const match=candidates[0]
     if(!match)continue
@@ -81,7 +82,17 @@ export function integrateDwgOpeningsIntoWalls(document:ProjectDocument){
   }
   const remove=new Set<string>()
   for(const {gap,openings} of grouped.values()){
+    const gapCenter={x:(gap.start.x+gap.end.x)/2,y:(gap.start.y+gap.end.y)/2}
+    openings.sort((a,b)=>distance(a.center,gapCenter)-distance(b.center,gapCenter))
     const primary=openings[0]
+    const merged=[primary]
+    if(primary.type==='DOOR')for(const extra of openings.slice(1)){
+      if(extra.type!=='DOOR')continue
+      const a=primary.properties.spanStart as Point|undefined,b=primary.properties.spanEnd as Point|undefined
+      const c=extra.properties.spanStart as Point|undefined,d=extra.properties.spanEnd as Point|undefined
+      if(a&&b&&c&&d&&Math.min(distance(a,c),distance(a,d),distance(b,c),distance(b,d))<0.12&&
+        Math.abs((primary.width??0)+(extra.width??0)-gap.width)<0.3)merged.push(extra)
+    }
     const center={x:(gap.start.x+gap.end.x)/2,y:(gap.start.y+gap.end.y)/2}
     const wallId=`wall-opening-${primary.id}`
     const height=Math.max(gap.first.height??0,gap.second.height??0)||null
@@ -91,9 +102,9 @@ export function integrateDwgOpeningsIntoWalls(document:ProjectDocument){
     document.walls.push(wall)
     primary.wallId=wallId;primary.center=center;primary.positionAlongWall=gap.width/2;primary.width=gap.width
     primary.properties={...primary.properties,association:'DWG_WALL_GAP',spanStart:gap.start,spanEnd:gap.end,
-      mergedSourceIds:openings.flatMap(item=>item.sourceEntityIds)}
-    primary.sourceEntityIds=[...new Set(openings.flatMap(item=>item.sourceEntityIds))]
-    for(const extra of openings.slice(1))remove.add(extra.id)
+      mergedSourceIds:merged.flatMap(item=>item.sourceEntityIds)}
+    primary.sourceEntityIds=[...new Set(merged.flatMap(item=>item.sourceEntityIds))]
+    for(const extra of merged.slice(1))remove.add(extra.id)
   }
   const rawFaces=document.sourceCad.rawEntities.filter(entity=>/ARQ-ALV|WALL|PAREDE/i.test(entity.layer??'')&&entity.points.length>=2)
     .flatMap(entity=>entity.points.slice(1).map((end,index)=>({start:entity.points[index],end,id:entity.id})))
@@ -113,29 +124,30 @@ export function integrateDwgOpeningsIntoWalls(document:ProjectDocument){
         const s1=(support.start.x-a.x)*ux+(support.start.y-a.y)*uy,s2=(support.end.x-a.x)*ux+(support.end.y-a.y)*uy
         const lo=Math.min(s1,s2),hi=Math.max(s1,s2),gap=Math.max(0,-hi,lo-length)
         return {support,normal,gap,alignment,score:normal+gap*0.7}
-      }).filter(candidate=>candidate.alignment>0.96&&candidate.normal<0.8&&candidate.gap<1.3)
+      }).filter(candidate=>candidate.alignment>0.96&&candidate.normal<0.35&&candidate.gap<1.3)
       .sort((a,b)=>a.score-b.score)
     const nearest=supports[0]
-    if(!nearest)continue
-    const support=nearest.support
-    const supportLength=distance(support.start,support.end)
-    const vx=(support.end.x-support.start.x)/supportLength,vy=(support.end.y-support.start.y)/supportLength
-    const snap=(point:Point)=>{const station=(point.x-support.start.x)*vx+(point.y-support.start.y)*vy;return {x:support.start.x+station*vx,y:support.start.y+station*vy}}
-    const start=snap(a),end=snap(b),width=distance(start,end)
+    const support=nearest?.support
+    const supportLength=support?distance(support.start,support.end):0
+    const vx=support?(support.end.x-support.start.x)/supportLength:0,vy=support?(support.end.y-support.start.y)/supportLength:0
+    const snap=(point:Point)=>{if(!support)return point;const station=(point.x-support.start.x)*vx+(point.y-support.start.y)*vy;return {x:support.start.x+station*vx,y:support.start.y+station*vy}}
+    const sourceStart=opening.properties.sourceSpanStart as Point|undefined
+    const sourceEnd=opening.properties.sourceSpanEnd as Point|undefined
+    const start=support?snap(a):sourceStart??a,end=support?snap(b):sourceEnd??b,width=distance(start,end)
     if(width<0.35)continue
     const center={x:(start.x+end.x)/2,y:(start.y+end.y)/2}
     const margin=0.1,along={x:(end.x-start.x)/width,y:(end.y-start.y)/width}
     const wallId=`wall-opening-${opening.id}`
     const marker=(document.metadata.dwgHeightMarkers as HeightMarker[]|undefined)?.filter(item=>item.code==='PDL'&&item.value>=2.2&&item.value<=3.6)
       .map(item=>({item,distance:distance(item.point,center)})).sort((a,b)=>a.distance-b.distance)[0]
-    const height=support.height??(marker&&marker.distance<=4?marker.item.value:null)
+    const height=support?.height??(marker&&marker.distance<=4?marker.item.value:null)
     const wall={id:wallId,start:{x:start.x-along.x*margin,y:start.y-along.y*margin},end:{x:end.x+along.x*margin,y:end.y+along.y*margin},
-      height,thickness:support.thickness,materialId:null,color:support.color,roomIds:[],openingIds:[opening.id],
-      sourceEntityIds:support.sourceEntityIds,measureSource:support.measureSource??(height?marker?.item.id??null:null)}
+      height,thickness:support?.thickness??0.15,materialId:null,color:support?.color??'#e8e7df',roomIds:[],openingIds:[opening.id],
+      sourceEntityIds:support?.sourceEntityIds??opening.sourceEntityIds,measureSource:support?.measureSource??(height?marker?.item.id??null:null)}
     document.walls.push(wall)
     opening.wallId=wallId;opening.center=center;opening.positionAlongWall=width/2+margin;opening.width=width
-    opening.properties={...opening.properties,association:'DWG_WALL_SPAN',spanStart:start,spanEnd:end}
+    opening.properties={...opening.properties,association:support?'DWG_WALL_SPAN':'DWG_SOURCE_SPAN',spanStart:start,spanEnd:end}
   }
   document.openings=document.openings.filter(opening=>!remove.has(opening.id))
-  document.metadata.dwgWallOpenings='gap-infill-v2'
+  document.metadata.dwgWallOpenings='gap-infill-v3'
 }

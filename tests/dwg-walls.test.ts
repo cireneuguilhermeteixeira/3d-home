@@ -23,6 +23,25 @@ describe('paredes com aberturas DWG',()=>{
       {...doc.openings[0],status:'DERIVED',sourcePathIds:[],sourceTextIds:[],measurementIds:[],annotationId:null,subtype:null,transomHeight:null,
         spanStart:{x:2,y:0},spanEnd:{x:3,y:0}} as Opening)).toEqual({start:0,end:1})
   })
+  it('mantém janelas fora do vão da porta e exibe portas sem parede associada',()=>{
+    const doc=emptyDocument('00000000-0000-0000-0000-000000000000')
+    const wall=(id:string,start:number,end:number)=>({id,start:{x:start,y:0},end:{x:end,y:0},height:2.8,thickness:0.15,
+      materialId:null,color:'#e8e7df',roomIds:[],openingIds:[],sourceEntityIds:[id],measureSource:null})
+    doc.walls=[wall('left',0,2),wall('right',3,7)]
+    const opening=(id:string,type:'DOOR'|'WINDOW',start:{x:number;y:number},end:{x:number;y:number})=>({
+      id,type,wallId:null,center:{x:(start.x+end.x)/2,y:(start.y+end.y)/2},width:Math.hypot(end.x-start.x,end.y-start.y),
+      height:type==='DOOR'?2.1:1,sillHeight:type==='DOOR'?0:1,positionAlongWall:null,annotation:null,sourceEntityIds:[id],
+      properties:{association:'DWG_BLOCK',spanStart:start,spanEnd:end,sourceSpanStart:start,sourceSpanEnd:end},
+    })
+    doc.openings=[opening('door','DOOR',{x:2,y:0},{x:3,y:0}),
+      opening('window','WINDOW',{x:4,y:0},{x:5,y:0}),
+      opening('orphan','DOOR',{x:8,y:2},{x:9,y:2})]
+    integrateDwgOpeningsIntoWalls(doc)
+    expect(doc.openings.map(item=>item.type)).toEqual(['DOOR','WINDOW','DOOR'])
+    expect(doc.openings.map(item=>item.center)).toEqual([{x:2.5,y:0},{x:4.5,y:0},{x:8.5,y:2}])
+    expect(doc.openings.map(item=>item.properties.association)).toEqual(['DWG_WALL_GAP','DWG_WALL_SPAN','DWG_SOURCE_SPAN'])
+    expect(doc.openings.every(item=>doc.walls.some(wall=>wall.id===item.wallId))).toBe(true)
+  })
   it('corta também um segmento original que atravessa o vão de uma porta',()=>{
     const wall={id:'original',start:{x:0,y:0},end:{x:4,y:0},length:4,height:2.8,thickness:0.15,color:'#e8e7df'} as Wall
     const opening={type:'DOOR',wallId:'infill',positionAlongWall:0.5,width:1,height:2.1,sillHeight:0,spanStart:{x:1,y:0},spanEnd:{x:2,y:0}} as Opening

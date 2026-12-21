@@ -96,5 +96,20 @@ export function findDwgOpeningInserts(document:DwgDocument,planId:string,project
     }
     result.push({id:`opening-${planId}/${insert.handleHex}`,type,start,end,alternateEnd,sourceEntityIds})
   }
+  // A pair of door leaves meets at the same point. The ARC's first end is not
+  // always the closed leaf; use the shared end to locate the wall opening.
+  const doors=result.filter(item=>item.type==='DOOR'&&item.alternateEnd)
+  for(const door of doors){
+    const shares=(endpoint:{x:number;y:number})=>doors.some(other=>other!==door&&
+      [other.end,other.alternateEnd!].some(otherEnd=>{
+        if(Math.hypot(endpoint.x-otherEnd.x,endpoint.y-otherEnd.y)>0.08)return false
+        const ax=endpoint.x-door.start.x,ay=endpoint.y-door.start.y
+        const bx=otherEnd.x-other.start.x,by=otherEnd.y-other.start.y
+        return (ax*bx+ay*by)/(Math.hypot(ax,ay)*Math.hypot(bx,by)) < -0.95
+      }))
+    if(!shares(door.end)&&shares(door.alternateEnd!)){
+      const first=door.end;door.end=door.alternateEnd!;door.alternateEnd=first
+    }
+  }
   return result
 }
