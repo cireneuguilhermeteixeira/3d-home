@@ -7,6 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import type { AttentionPoint, Opening, Point, Scene, Wall } from '../types'
 import { WalkControls } from './WalkControls'
 import { openingIntervalOnWall } from './openingGeometry'
+import { planYFromWorldZ, worldYawFromPlanSegment, worldZFromPlanY } from '../../lib/plan-orientation'
 
 type Bounds = { width: number; depth: number; centerX: number; centerY: number }
 type Block = { startX: number; startY: number; endX: number; endY: number; bottom: number; height: number; thickness: number; estimated: boolean; color: string }
@@ -39,19 +40,19 @@ function CameraControls({ bounds, mode, reset }: { bounds: Bounds; mode: 'cad' |
     if (camera instanceof OrthographicCamera) {
       camera.left = -half * aspect; camera.right = half * aspect
       camera.top = half; camera.bottom = -half; camera.zoom = 1
-      camera.position.set(bounds.centerX, 50, bounds.centerY)
+      camera.position.set(bounds.centerX, 50, worldZFromPlanY(bounds.centerY))
       camera.up.set(0, 0, -1)
     } else {
       const cam = camera as PerspectiveCamera
       cam.fov = 45; cam.aspect = aspect
       const distance = Math.max(bounds.depth, bounds.width / aspect) * 1.5
       cam.position.set(bounds.centerX + distance * 0.65,
-        Math.max(distance * 0.9, 4), bounds.centerY + distance * 0.7)
+        Math.max(distance * 0.9, 4), worldZFromPlanY(bounds.centerY + distance * 0.7))
       cam.up.set(0, 1, 0)
     }
-    camera.lookAt(bounds.centerX, 0, bounds.centerY)
+    camera.lookAt(bounds.centerX, 0, worldZFromPlanY(bounds.centerY))
     camera.updateProjectionMatrix()
-    controls.current?.target.set(bounds.centerX, 0, bounds.centerY)
+    controls.current?.target.set(bounds.centerX, 0, worldZFromPlanY(bounds.centerY))
     controls.current?.update()
   }, [camera, size.width, size.height, bounds, mode, reset])
   return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.12}
@@ -64,7 +65,7 @@ function siteShape(scene: Scene) {
       { x: scene.site.width, y: scene.site.depth }, { x: 0, y: scene.site.depth }
     ]
     const result = new Shape()
-    points.forEach((point, index) => index === 0 ? result.moveTo(point.x, -point.y) : result.lineTo(point.x, -point.y))
+    points.forEach((point, index) => index === 0 ? result.moveTo(point.x, point.y) : result.lineTo(point.x, point.y))
     result.closePath()
     return result
 }
@@ -79,7 +80,7 @@ function Floor3D({ scene }: { scene: Scene }) {
 function PickPlane({ scene, onPick }: { scene: Scene; onPick: (point: Point) => void }) {
   const shape = useMemo(() => siteShape(scene), [scene])
   return <mesh position={[0, 0.16, 0]} rotation={[-Math.PI / 2, 0, 0]}
-    onClick={event => { if (event.button !== 0) return; event.stopPropagation(); onPick({ x: event.point.x, y: event.point.z }) }}>
+    onClick={event => { if (event.button !== 0) return; event.stopPropagation(); onPick({ x: event.point.x, y: planYFromWorldZ(event.point.z) }) }}>
     <shapeGeometry args={[shape]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} />
   </mesh>
 }
@@ -137,8 +138,8 @@ function BlockInstances({ blocks, color }: { blocks: Block[]; color: string }) {
     blocks.forEach((block, index) => {
       const length = Math.hypot(block.endX - block.startX, block.endY - block.startY)
       object.position.set((block.startX + block.endX) / 2, block.bottom + block.height / 2,
-        (block.startY + block.endY) / 2)
-      object.rotation.set(0, -Math.atan2(block.endY - block.startY, block.endX - block.startX), 0)
+        worldZFromPlanY((block.startY + block.endY) / 2))
+      object.rotation.set(0, Math.atan2(block.endY - block.startY, block.endX - block.startX), 0)
       object.scale.set(length, block.height, block.thickness)
       object.updateMatrix()
       ref.current!.setMatrixAt(index, object.matrix)
@@ -167,8 +168,8 @@ function Walls3D({ walls, openings, walking }: { walls: Wall[]; openings: Openin
       const centerY = wall.start.y + (wall.end.y - wall.start.y) * station / wall.length
       const width = cut.end - cut.start
       const mainHeight = cut.mainTop - cut.sill
-      return <group key={cut.opening.id} position={[centerX, 0, centerY]}
-        rotation={[0, -Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x), 0]}>
+      return <group key={cut.opening.id} position={[centerX, 0, worldZFromPlanY(centerY)]}
+        rotation={[0, worldYawFromPlanSegment(wall.start, wall.end), 0]}>
         {cut.opening.type === 'WINDOW' ? <>
           <mesh position={[0, cut.sill + mainHeight / 2, 0]}><boxGeometry args={[width - 0.06, mainHeight - 0.06, 0.025]} />
             <meshStandardMaterial color="#83abb5" transparent opacity={0.38} depthWrite={false} /></mesh>
@@ -178,13 +179,13 @@ function Walls3D({ walls, openings, walking }: { walls: Wall[]; openings: Openin
           <OpeningFrame width={width} bottom={cut.sill} top={cut.top} divider={cut.opening.transomHeight ? cut.mainTop : null} />
         </> : <>
           <group position={walking ? [-width / 2 + 0.04, 0, 0] : [0, 0, 0]}
-            rotation={walking ? [0, -1.2, 0] : [0, 0, 0]}>
-            <mesh position={walking ? [(width - 0.08) / 2, mainHeight / 2, 0.035] : [0, mainHeight / 2, 0.035]}>
+            rotation={walking ? [0, 1.2, 0] : [0, 0, 0]}>
+            <mesh position={walking ? [(width - 0.08) / 2, mainHeight / 2, -0.035] : [0, mainHeight / 2, -0.035]}>
               <boxGeometry args={[width - 0.08, mainHeight - 0.06, 0.055]} />
               <meshStandardMaterial color={cut.opening.subtype === 'WOODEN_DOOR' ? '#8a654b' : '#7c6858'} roughness={0.78} />
             </mesh>
-            <mesh position={walking ? [width - 0.18, Math.min(1.03, mainHeight / 2), 0.071] :
-              [Math.max(0.08, width / 2 - 0.18), Math.min(1.03, mainHeight / 2), 0.071]}>
+            <mesh position={walking ? [width - 0.18, Math.min(1.03, mainHeight / 2), -0.071] :
+              [Math.max(0.08, width / 2 - 0.18), Math.min(1.03, mainHeight / 2), -0.071]}>
               <sphereGeometry args={[0.035, 8, 6]} /><meshStandardMaterial color="#d9c29a" metalness={0.55} roughness={0.36} />
             </mesh>
           </group>
@@ -211,8 +212,8 @@ function OpeningFrame({ width, bottom, top, divider }: { width: number; bottom: 
 function Gates3D({ openings }: { openings: Opening[] }) {
   return <>{openings.filter(o => o.type === 'GATE' && o.spanStart && o.spanEnd && o.height).map(gate => {
     const a = gate.spanStart!, b = gate.spanEnd!, width = Math.hypot(b.x - a.x, b.y - a.y)
-    return <group key={gate.id} position={[(a.x + b.x) / 2, 0, (a.y + b.y) / 2]}
-      rotation={[0, -Math.atan2(b.y - a.y, b.x - a.x), 0]}>
+    return <group key={gate.id} position={[(a.x + b.x) / 2, 0, worldZFromPlanY((a.y + b.y) / 2)]}
+      rotation={[0, worldYawFromPlanSegment(a, b), 0]}>
       <mesh position={[0, gate.height! / 2, 0]}><boxGeometry args={[width - 0.04, gate.height! - 0.04, 0.045]} />
         <meshStandardMaterial color={gate.subtype === 'SLIDING_GATE' ? '#768c91' : '#879799'} roughness={0.78} side={2} /></mesh>
       <mesh position={[0, 0.05, 0]}><boxGeometry args={[width, 0.04, 0.12]} />
@@ -231,7 +232,7 @@ function DrawingLines3D({ scene, mode }: { scene: Scene; mode: 'cad' | '3d' }) {
       }
       for (let i = 1; i < line.points.length; i++) {
         const a = line.points[i - 1], b = line.points[i]
-        coords.push(a.x, 0.025, a.y, b.x, 0.025, b.y)
+        coords.push(a.x, 0.025, worldZFromPlanY(a.y), b.x, 0.025, worldZFromPlanY(b.y))
       }
     })
     const result = new BufferGeometry()
@@ -251,7 +252,7 @@ export function HouseScene({ scene, mode, reset, attentionPoints, placing, onPic
   return <>
     <color attach="background" args={["#dfe5e5"]} />
     <ambientLight intensity={0.9} />
-    <directionalLight position={[bounds.centerX + 10, 24, bounds.centerY + 8]} intensity={1.25}
+    <directionalLight position={[bounds.centerX + 10, 24, worldZFromPlanY(bounds.centerY + 8)]} intensity={1.25}
       castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-30} shadow-camera-right={30}
       shadow-camera-top={35} shadow-camera-bottom={-35} shadow-bias={-0.0004} shadow-radius={3} />
     {scene.site.boundary.length>=3 && <Floor3D scene={scene} />}

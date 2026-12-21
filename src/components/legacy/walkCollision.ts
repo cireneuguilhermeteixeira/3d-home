@@ -87,7 +87,7 @@ export function walkHeading(spawn: Point, barriers: Barrier[]): number {
     const angle = 0.7 + i * Math.PI / 8
     let distance = 0
     for (let step = 1; step <= 40; step++) {
-      const probe = {x: spawn.x - Math.sin(angle) * step * 0.15, y: spawn.y - Math.cos(angle) * step * 0.15}
+      const probe = {x: spawn.x - Math.sin(angle) * step * 0.15, y: spawn.y + Math.cos(angle) * step * 0.15}
       if (!canStand(probe, barriers, 0.22)) break
       distance = step * 0.15
     }

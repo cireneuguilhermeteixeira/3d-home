@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { Point, Scene } from '../types'
 import { buildBarriers, moveWithCollisions, walkHeading, walkSpawn } from './walkCollision'
+import { worldZFromPlanY } from '../../lib/plan-orientation'
 
 const EYE_HEIGHT = 1.65
 const WALK_SPEED = 2.1
@@ -32,7 +33,7 @@ export function WalkControls({ scene, reset, active, onActiveChange }: {
     camera.near = 0.05
     camera.far = 250
     camera.rotation.order = 'YXZ'
-    camera.position.set(spawn.x, EYE_HEIGHT, spawn.y)
+    camera.position.set(spawn.x, EYE_HEIGHT, worldZFromPlanY(spawn.y))
     camera.rotation.set(pitch.current, yaw.current, 0)
     camera.updateProjectionMatrix()
   }, [camera, spawn, barriers, reset])
@@ -107,10 +108,10 @@ export function WalkControls({ scene, reset, active, onActiveChange }: {
     if (length > 0) {
       const speed = WALK_SPEED * (keys.current.has('shift') ? 1.45 : 1) * Math.min(delta, 0.05) / length
       const dx = (-Math.sin(yaw.current) * forward + Math.cos(yaw.current) * sideways) * speed
-      const dy = (-Math.cos(yaw.current) * forward - Math.sin(yaw.current) * sideways) * speed
+      const dy = (Math.cos(yaw.current) * forward + Math.sin(yaw.current) * sideways) * speed
       position.current = moveWithCollisions(position.current, dx, dy, barriers)
     }
-    camera.position.set(position.current.x, EYE_HEIGHT, position.current.y)
+    camera.position.set(position.current.x, EYE_HEIGHT, worldZFromPlanY(position.current.y))
     camera.rotation.set(pitch.current, yaw.current, 0)
   })
 

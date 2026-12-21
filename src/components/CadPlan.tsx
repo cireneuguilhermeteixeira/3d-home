@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ProjectDocument, Point } from '@/lib/model'
 import { useEditor } from '@/stores/editor-store'
+import { canvasYFromPlanY } from '@/lib/plan-orientation'
 
 export default function CadPlan({document:doc,referenceId,onSelectReference}:{document:ProjectDocument;referenceId?:string;onSelectReference?:(id:string)=>void}){
   const select=useEditor(state=>state.select)
@@ -27,7 +28,7 @@ export default function CadPlan({document:doc,referenceId,onSelectReference}:{do
   const scale=Math.min((w-2*pad)/spanX,(h-2*pad)/spanY)
   const offsetX=(w-spanX*scale)/2,offsetY=(h-spanY*scale)/2
   const x=(value:number)=>offsetX+(value-minX)*scale
-  const y=(value:number)=>offsetY+(value-minY)*scale
+  const y=(value:number)=>canvasYFromPlanY(value,maxY,scale,offsetY)
   const path=(vertices:Point[],closed=false)=>vertices.map((point,index)=>`${index?'L':'M'}${x(point.x)} ${y(point.y)}`).join(' ')+(closed?' Z':'')
   const zoomIn=()=>setZoom(value=>Math.min(value*1.4,12))
   const zoomOut=()=>setZoom(value=>Math.max(value/1.4,.5))

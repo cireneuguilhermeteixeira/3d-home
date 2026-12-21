@@ -2,7 +2,7 @@ import { describe,it,expect } from 'vitest'
 import { DxfConverter } from '../src/lib/cad'
 import { applyOperations } from '../src/lib/operations'
 import { budget } from '../src/lib/budget'
-import { buildBarriers,walkHeading,walkSpawn } from '../src/components/legacy/walkCollision'
+import { buildBarriers,canStand,walkHeading,walkSpawn } from '../src/components/legacy/walkCollision'
 import type { Scene } from '../src/components/types'
 import { simpleDxf } from './fixture'
 const id='f6f08f36-b2ec-44c1-b1de-e67141478ae0'
@@ -78,6 +78,7 @@ EOF`)
     const scene:Scene={site:{width:4,depth:4,boundary:[],layoutMode:'ORIGINAL_LAYOUT'},walls:doc.walls.map(w=>({id:w.id,start:w.start,end:w.end,length:4,height:null,thickness:w.thickness,status:'DERIVED',heightEstimated:true,thicknessEstimated:false,sourcePathIds:w.sourceEntityIds,heightSourceId:null})),openings:[],lines:[],rooms:[{id:'room-R1',number:'1',name:'Sala',center:{x:2,y:2},status:'REFERENCE_MARKER',sourceTextId:'R1',roomType:'OTHER'}],measurements:[],elements:[{id:'chair',type:'chair',status:'DESIGN',center:{x:2,y:2},radius:0.5,height:null,heightSourceId:null,sourceTextIds:[]}]}
     const barriers=buildBarriers(scene),spawn=walkSpawn(scene,barriers)
     expect(Math.hypot(spawn.x-2,spawn.y-2)).toBeGreaterThan(0.8)
-    expect(Math.cos(walkHeading(spawn,barriers))).toBeGreaterThan(0.2)
+    const heading=walkHeading(spawn,barriers)
+    expect(canStand({x:spawn.x-Math.sin(heading)*0.3,y:spawn.y+Math.cos(heading)*0.3},barriers,0.22)).toBe(true)
   })
 })
