@@ -4,10 +4,34 @@ import type { ProjectDocument } from './model'
 import { findDwgOpeningInserts, findDwgPlans, projectDwgPlan } from './dwg-plans'
 import { applyDwgWallHeights, integrateDwgOpeningsIntoWalls } from './dwg-walls'
 
+export function pairCasements(evidence:ReturnType<typeof findDwgOpeningInserts>,factor:number){
+  // Narrow opposing swing leaves on the door layer also represent casement windows.
+  const removed=new Set<string>()
+  const consumed=new Set<string>()
+  const narrow=evidence.filter(o=>o.type==='DOOR'&&o.alternateEnd&&
+    Math.abs(Math.hypot(o.start.x-o.end.x,o.start.y-o.end.y)*factor-0.5)<=0.05)
+  for(const item of narrow){
+    if(consumed.has(item.id))continue
+    const mate=narrow.find(o=>o!==item&&!consumed.has(o.id)&&
+      Math.hypot(o.end.x-item.end.x,o.end.y-item.end.y)*factor<0.04&&
+      Math.hypot(o.start.x-item.start.x,o.start.y-item.start.y)*factor>=0.9&&
+      (o.alternateEnd!.x-o.start.x)*(item.alternateEnd!.x-item.start.x)+
+      (o.alternateEnd!.y-o.start.y)*(item.alternateEnd!.y-item.start.y)>0)
+    if(!mate)continue
+    consumed.add(item.id)
+    item.type='WINDOW'
+    item.end=mate.start
+    item.sourceEntityIds.push(...mate.sourceEntityIds)
+    consumed.add(mate.id)
+    removed.add(mate.id)
+  }
+  return evidence.filter(o=>!removed.has(o.id))
+}
+
 export function addBlockOpenings(document:ProjectDocument, archive:Parameters<typeof findDwgOpeningInserts>[0], planId:string, raw:CadRawEntity[]){
   const factor=document.coordinateSystem.metersPerSourceUnit??1
   const evidence=findDwgOpeningInserts(archive,planId,raw)
-  for(const item of evidence){
+  for(const item of pairCasements(evidence,factor)){
     const scale=(p:{x:number;y:number})=>({x:p.x*factor,y:p.y*factor})
     let start=scale(item.start),end=scale(item.end)
     const sourceStart=start
@@ -109,7 +133,7 @@ export class DwgConverter implements CadConverter<ArrayBuffer> {
       applyDwgWallHeights(document,archive)
       addBlockOpenings(document,archive,selectedPlan.id,raw)
       integrateDwgOpeningsIntoWalls(document)
-      document.metadata.dwgOpeningRecovery='wall-openings-v3'
+      document.metadata.dwgOpeningRecovery='wall-openings-v4'
     }
     if(inferredMeters&&!reference)document.coordinateSystem.sourceUnit='inferred:m'
     document.sourceCad.format = 'DWG'

@@ -1,3 +1,4 @@
+import { pairCasements } from '../src/lib/dwg'
 import { describe,expect,it } from 'vitest'
 import { emptyDocument } from '../src/lib/model'
 import { integrateDwgOpeningsIntoWalls } from '../src/lib/dwg-walls'
@@ -6,6 +7,24 @@ import { blocksFor } from '../src/components/legacy/HouseScene'
 import type { Opening,Wall } from '../src/components/types'
 
 describe('paredes com aberturas DWG',()=>{
+  it('combina folhas estreitas opostas e preserva portas duplas maiores',()=>{
+    const leaf=(x:number,mid:number)=>({id:String(x),type:'DOOR' as const,start:{x,y:0},end:{x:mid,y:0},
+      alternateEnd:{x,y:Math.abs(x-mid)},sourceEntityIds:[String(x)]})
+    const items=pairCasements([leaf(0,.5),leaf(1,.5),leaf(2,2.75),leaf(3.5,2.75)],1)
+    expect(items.map(o=>o.type)).toEqual(['WINDOW','DOOR','DOOR'])
+    expect(items[0]).toMatchObject({start:{x:0,y:0},end:{x:1,y:0},sourceEntityIds:['0','1']})
+  })
+  it('preenche a sobra de alvenaria sem alargar a janela',()=>{
+    const doc=emptyDocument('00000000-0000-0000-0000-000000000000')
+    doc.walls=[[0,1.34],[3,5]].map(([a,b])=>({id:String(a),start:{x:a,y:0},end:{x:b,y:0},height:2.8,
+      thickness:.15,materialId:null,color:'#eee',roomIds:[],openingIds:[],sourceEntityIds:[],measureSource:null}))
+    doc.openings=[{id:'w',type:'WINDOW',wallId:null,center:{x:2.5,y:0},width:1,height:1,sillHeight:1,
+      positionAlongWall:null,annotation:null,sourceEntityIds:[],properties:{association:'DWG_BLOCK',spanStart:{x:2,y:0},spanEnd:{x:3,y:0}}}]
+    integrateDwgOpeningsIntoWalls(doc)
+    expect(doc.walls[2].start.x).toBeLessThanOrEqual(1.34)
+    expect(doc.openings[0].width).toBe(1)
+    expect(doc.openings[0].center.x).toBeCloseTo(2.5)
+  })
   it('fecha a lacuna da parede apenas acima e abaixo de uma janela',()=>{
     const doc=emptyDocument('00000000-0000-0000-0000-000000000000')
     const wall=(id:string,start:number,end:number)=>({id,start:{x:start,y:0},end:{x:end,y:0},height:2.8,thickness:0.15,
@@ -46,6 +65,7 @@ describe('paredes com aberturas DWG',()=>{
     const wall={id:'original',start:{x:0,y:0},end:{x:4,y:0},length:4,height:2.8,thickness:0.15,color:'#e8e7df'} as Wall
     const opening={type:'DOOR',wallId:'infill',positionAlongWall:0.5,width:1,height:2.1,sillHeight:0,spanStart:{x:1,y:0},spanEnd:{x:2,y:0}} as Opening
     expect(openingIntervalOnWall(wall,opening)).toEqual({start:1,end:2})
+    expect(openingIntervalOnWall({...wall,start:{x:0,y:.18},end:{x:4,y:.18}},opening)).toBeNull()
     expect(blocksFor([wall],[opening]).blocks.map(block=>[block.startX,block.endX,block.bottom])).toEqual([[0,1,0],[1,2,2.1],[2,4,0]])
   })
   it('gera peitoril e verga para janela e só verga para porta',()=>{

@@ -16,7 +16,7 @@ export function openingIntervalOnWall(wall:Wall,opening:Opening):{start:number;e
   const vx=(b.x-a.x)/spanLength,vy=(b.y-a.y)/spanLength
   if(Math.abs(ux*vx+uy*vy)<0.98)return null
   const offset=(p:{x:number;y:number})=>Math.abs((p.x-wall.start.x)*uy-(p.y-wall.start.y)*ux)
-  if(Math.max(offset(a),offset(b))>Math.max(0.22,wall.thickness/2+0.12))return null
+  if(Math.max(offset(a),offset(b))>Math.min(0.09,wall.thickness/2+0.01))return null
   const station=(p:{x:number;y:number})=>(p.x-wall.start.x)*ux+(p.y-wall.start.y)*uy
   const start=Math.max(0,Math.min(station(a),station(b))),end=Math.min(length,Math.max(station(a),station(b)))
   return end-start>=0.2?{start,end}:null
