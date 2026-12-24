@@ -1,5 +1,6 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { SurveyControls, MiniMap, CoordinateCard, type Mark } from './CorrectionMap'
+import { useMemo, useState, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Box3, PerspectiveCamera, Shape, Vector3, type Camera, type WebGLRenderer } from 'three'
@@ -26,7 +27,7 @@ function Selections({doc}:{doc:ProjectDocument}){
   const select=useEditor(s=>s.select),selected=useEditor(s=>s.selected),mode=useEditor(s=>s.mode),apply=useEditor(s=>s.apply)
   return <>{doc.rooms.filter(r=>r.polygon.length>=3).map(r=>{const shape=new Shape();r.polygon.forEach((p,i)=>i?shape.lineTo(p.x,p.y):shape.moveTo(p.x,p.y));shape.closePath();const mat=r.floorMaterialId?doc.materials[r.floorMaterialId]:null;return <mesh key={`floor-${r.id}`} rotation={[-Math.PI/2,0,0]} position={[0,-0.005,0]} receiveShadow onClick={e=>{e.stopPropagation();select({kind:'ROOM',id:r.id})}}><shapeGeometry args={[shape]}/><meshStandardMaterial color={mat?.color??'#e6e9df'} side={2}/></mesh>})}
     {mode==='cad'&&doc.sourceCad.rawEntities.filter(e=>e.type.includes('POLYLINE')&&e.points.length>=3&&(e.original.closed||e.original.shape)&&!doc.rooms.some(r=>r.sourceEntityIds.includes(e.id))).map(e=>{const shape=new Shape();e.points.forEach((p,i)=>i?shape.lineTo(p.x,p.y):shape.moveTo(p.x,p.y));shape.closePath();return <mesh key={e.id} position={[0,0.03,0]} rotation={[-Math.PI/2,0,0]} onClick={event=>{event.stopPropagation();apply({type:'ADD_ROOM_FROM_ENTITY',entityId:e.id})}}><shapeGeometry args={[shape]}/><meshBasicMaterial color="#91b49a" transparent opacity={0.1} depthWrite={false} side={2}/></mesh>})}
-    {mode!=='cad'&&doc.walls.map(w=>{const length=Math.hypot(w.end.x-w.start.x,w.end.y-w.start.y);return <mesh key={w.id} position={[(w.start.x+w.end.x)/2,(w.height??2.8)/2,worldZFromPlanY((w.start.y+w.end.y)/2)]} rotation={[0,worldYawFromPlanSegment(w.start,w.end),0]} onClick={e=>{e.stopPropagation();select({kind:'WALL',id:w.id})}}><boxGeometry args={[length,w.height??2.8,w.thickness+0.006]}/><meshStandardMaterial color={w.color} transparent opacity={selected?.id===w.id?0.95:0.01} depthWrite={false}/></mesh>})}
+    {mode!=='cad'&&doc.walls.map(w=>{const length=Math.hypot(w.end.x-w.start.x,w.end.y-w.start.y);return <mesh userData={{selectionOnly:true}} key={w.id} position={[(w.start.x+w.end.x)/2,(w.height??2.8)/2,worldZFromPlanY((w.start.y+w.end.y)/2)]} rotation={[0,worldYawFromPlanSegment(w.start,w.end),0]} onClick={e=>{e.stopPropagation();select({kind:'WALL',id:w.id})}}><boxGeometry args={[length,w.height??2.8,w.thickness+0.006]}/><meshStandardMaterial color={w.color} transparent opacity={selected?.id===w.id?0.95:0.01} depthWrite={false}/></mesh>})}
     {mode!=='cad'&&doc.assets.map(a=><GltfAsset key={a.id} asset={a} onClick={()=>select({kind:'ASSET',id:a.id})}/>)}
   </>
 }
@@ -42,6 +43,19 @@ function GltfModel({asset,url,width,depth,onClick}:{asset:ProjectDocument['asset
 }
 export default function ProjectViewer({document}:{document:ProjectDocument}){
   const mode=useEditor(s=>s.mode),select=useEditor(s=>s.select),[reset,setReset]=useState(0),[walkActive,setWalkActive]=useState(false)
+  const arrow=useRef<SVGGElement>(null)
+  const [point,mark]=useState<Mark|null>(null)
+  const [picking,setPicking]=useState(false)
   const scene=useMemo(()=>oldScene(document),[document])
-  return <div className="viewer"><Canvas key={mode==='cad'?'ortho':'perspective'} orthographic={mode==='cad'} shadows gl={{preserveDrawingBuffer:true}} camera={{position:[0,30,0],near:0.05,far:500}} onCreated={({gl,camera})=>{currentRenderer=gl;currentCamera=camera}}><HouseScene scene={scene} mode={mode} reset={reset} attentionPoints={[]} placing={false} onPick={()=>{}} onSelectPoint={()=>{}} walkActive={walkActive} onWalkActiveChange={setWalkActive}/><Selections doc={document}/></Canvas>{mode==='3d'&&<button className="viewer-reset" onClick={()=>setReset(value=>value+1)}>Enquadrar maquete</button>}{mode==='walk'&&!walkActive&&<button className="walk-entry-button" onClick={()=>setWalkActive(true)}>Clique para explorar · WASD para mover</button>}<div className="view-tabs">{(['cad','3d','walk'] as const).map(m=><button key={m} className={mode===m?'active':''} disabled={m!=='cad'&&document.coordinateSystem.calibrationStatus!=='CONFIRMED'} onClick={()=>{setWalkActive(false);useEditor.getState().setMode(m);select(null)}}>{m==='cad'?'Planta CAD':m==='3d'?'Maquete 3D':'Primeira pessoa'}</button>)}</div></div>
+  return <div className="viewer"><Canvas key={mode==='cad'?'ortho':'perspective'} orthographic={mode==='cad'} shadows gl={{preserveDrawingBuffer:true}} camera={{position:[0,30,0],near:0.05,far:500}} onCreated={({gl,camera})=>{currentRenderer=gl;currentCamera=camera}}><HouseScene scene={scene} mode={mode} reset={reset} attentionPoints={[]} placing={false} onPick={()=>{}} onSelectPoint={()=>{}} walkActive={walkActive} onWalkActiveChange={setWalkActive}/><Selections doc={document}/>
+    <SurveyControls arrow={arrow} enabled={mode==='3d'?picking:!walkActive} mark={mark}/>
+    {point&&<mesh userData={{selectionOnly:true}} position={[point.x,point.height??0.1,-point.y]} renderOrder={100}>
+      <sphereGeometry args={[0.055,16,12]}/><meshBasicMaterial color="#ff6530" depthTest={false}/>
+    </mesh>}
+    </Canvas>
+    {mode==='walk'&&<MiniMap scene={scene} arrow={arrow} point={point} mark={mark}/>}
+    {mode==='walk'&&walkActive&&<div className="survey-aim">+</div>}
+    {mode==='3d'&&<button className="viewer-reset survey-toggle" aria-pressed={picking} onClick={()=>setPicking(!picking)}>{picking?'Parar marcação':'Marcar correção'}</button>}
+    {point&&<CoordinateCard key={JSON.stringify(point)} point={point} clear={()=>mark(null)}/>}
+    {mode==='3d'&&<button className="viewer-reset" onClick={()=>setReset(value=>value+1)}>Enquadrar maquete</button>}{mode==='walk'&&!walkActive&&<button className="walk-entry-button" onClick={()=>{setWalkActive(true);currentRenderer?.domElement.requestPointerLock?.()?.catch(()=>{})}}>Explorar · WASD para mover · Clique para marcar</button>}<div className="view-tabs">{(['cad','3d','walk'] as const).map(m=><button key={m} className={mode===m?'active':''} disabled={m!=='cad'&&document.coordinateSystem.calibrationStatus!=='CONFIRMED'} onClick={()=>{setWalkActive(false);useEditor.getState().setMode(m);select(null)}}>{m==='cad'?'Planta CAD':m==='3d'?'Maquete 3D':'Primeira pessoa'}</button>)}</div></div>
 }
