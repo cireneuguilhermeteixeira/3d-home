@@ -1,3 +1,4 @@
+import { measuredOpenings,repairSurveyedFloor } from './dwg-repairs'
 import { to3dHomeSourceCad, type DwgDocument } from 'dwg-json'
 import type { ProjectDocument, Point } from './model'
 
@@ -56,6 +57,8 @@ function wallGaps(walls:ProjectDocument['walls']):Gap[]{
 
 /** Fill the plan gaps with wall pieces whose 3D geometry is cut by the opening. */
 export function integrateDwgOpeningsIntoWalls(document:ProjectDocument){
+  repairSurveyedFloor(document)
+  measuredOpenings(document)
   const structural=document.walls.filter(wall=>!wall.id.startsWith('wall-opening-'))
   const gaps=wallGaps(structural)
   const grouped=new Map<string,{gap:Gap;openings:ProjectDocument['openings']}>()
@@ -164,5 +167,7 @@ export function integrateDwgOpeningsIntoWalls(document:ProjectDocument){
     opening.properties={...opening.properties,association:support?'DWG_WALL_SPAN':'DWG_SOURCE_SPAN',spanStart:start,spanEnd:end}
   }
   document.openings=document.openings.filter(opening=>!remove.has(opening.id))
-  document.metadata.dwgWallOpenings='gap-infill-v3'
+  const owners=new Map(document.openings.map(o=>[o.id,o.wallId]))
+  for(const wall of document.walls)wall.openingIds=wall.openingIds.filter(id=>owners.get(id)===wall.id)
+  document.metadata.dwgWallOpenings='gap-infill-v5'
 }

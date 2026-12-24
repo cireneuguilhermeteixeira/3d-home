@@ -1,3 +1,4 @@
+import { masonryEnds, matchJambs } from './dwg-jambs'
 import { convertDwgBuffer, to3dHomeSourceCad } from 'dwg-json'
 import { DxfConverter, type CadConverter, type CadRawEntity } from './cad'
 import type { ProjectDocument } from './model'
@@ -30,6 +31,7 @@ export function pairCasements(evidence:ReturnType<typeof findDwgOpeningInserts>,
 
 export function addBlockOpenings(document:ProjectDocument, archive:Parameters<typeof findDwgOpeningInserts>[0], planId:string, raw:CadRawEntity[]){
   const factor=document.coordinateSystem.metersPerSourceUnit??1
+  const ends=masonryEnds(document)
   const evidence=findDwgOpeningInserts(archive,planId,raw)
   for(const item of pairCasements(evidence,factor)){
     const scale=(p:{x:number;y:number})=>({x:p.x*factor,y:p.y*factor})
@@ -38,6 +40,7 @@ export function addBlockOpenings(document:ProjectDocument, archive:Parameters<ty
     const width=Math.hypot(end.x-start.x,end.y-start.y)
     if(width<0.35||width>8)continue
     const options=[end,...(item.type==='DOOR'&&item.alternateEnd?[scale(item.alternateEnd)]:[])]
+    const jambs=item.type==='GATE'?undefined:matchJambs(ends,start,options,item.type==='WINDOW')
     const nearby=options.flatMap((option,index)=>document.walls.map(wall=>{
       const length=Math.hypot(wall.end.x-wall.start.x,wall.end.y-wall.start.y)
       const vx=(wall.end.x-wall.start.x)/length,vy=(wall.end.y-wall.start.y)/length
@@ -51,7 +54,7 @@ export function addBlockOpenings(document:ProjectDocument, archive:Parameters<ty
         score:normal+gap*0.65+(1-alignment)*0.2+index*0.04}
     })).filter(candidate=>candidate.normal<(item.type==='DOOR'?0.55:0.3)&&candidate.gap<0.8&&candidate.alignment>0.9)
       .sort((a,b)=>a.score-b.score)
-    const nearest=nearby[0]
+    const nearest=jambs?undefined:nearby[0]
     if(nearest)end=nearest.option
     const sourceEnd=end
     if(nearest){
@@ -61,12 +64,13 @@ export function addBlockOpenings(document:ProjectDocument, archive:Parameters<ty
       }
       start=snap(start);end=snap(end)
     }
+    if(jambs){start=jambs.start;end=jambs.end}
     const actualWidth=Math.hypot(end.x-start.x,end.y-start.y)
     if(actualWidth<0.35||actualWidth>8)continue
     const center={x:(start.x+end.x)/2,y:(start.y+end.y)/2}
     if(document.openings.some(existing=>existing.id===item.id||existing.type===item.type&&Math.hypot(existing.center.x-center.x,existing.center.y-center.y)<0.25))continue
     const attached=nearest&&nearest.normal<0.2&&nearest.alignment>0.9&&nearest.station>actualWidth/2&&nearest.station<nearest.length-actualWidth/2?nearest:null
-    const opening={id:item.id,type:item.type,wallId:attached?.wall.id??null,center,width:actualWidth,height:item.type==='WINDOW'?1:item.type==='GATE'?2.4:2.1,sillHeight:item.type==='WINDOW'?1:0,positionAlongWall:attached?.station??null,annotation:null,sourceEntityIds:item.sourceEntityIds,properties:{association:'DWG_BLOCK',spanStart:start,spanEnd:end,sourceSpanStart:sourceStart,sourceSpanEnd:sourceEnd,heightEstimated:true}}
+    const opening={id:item.id,type:item.type,wallId:attached?.wall.id??null,center,width:actualWidth,height:item.type==='WINDOW'?1:item.type==='GATE'?2.4:2.1,sillHeight:item.type==='WINDOW'?1:0,positionAlongWall:attached?.station??null,annotation:null,sourceEntityIds:item.sourceEntityIds,properties:{association:'DWG_BLOCK',jambs,spanStart:start,spanEnd:end,sourceSpanStart:sourceStart,sourceSpanEnd:sourceEnd,heightEstimated:true}}
     document.openings.push(opening)
     if(attached)attached.wall.openingIds.push(opening.id)
   }
@@ -133,7 +137,7 @@ export class DwgConverter implements CadConverter<ArrayBuffer> {
       applyDwgWallHeights(document,archive)
       addBlockOpenings(document,archive,selectedPlan.id,raw)
       integrateDwgOpeningsIntoWalls(document)
-      document.metadata.dwgOpeningRecovery='wall-openings-v4'
+      document.metadata.dwgOpeningRecovery='wall-openings-v5'
     }
     if(inferredMeters&&!reference)document.coordinateSystem.sourceUnit='inferred:m'
     document.sourceCad.format = 'DWG'

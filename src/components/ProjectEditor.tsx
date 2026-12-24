@@ -26,7 +26,7 @@ export default function ProjectEditor({id,aiAvailable}:{id:string;aiAvailable:bo
       const data=await json(await fetch(`/api/projects/${id}`))
       const source=data.document as ProjectDocument
       let recoveryError=''
-      if(source.sourceCad.format==='DWG'&&source.coordinateSystem.calibrationStatus==='CONFIRMED'&&typeof source.metadata.dwgPlanId==='string'&&source.metadata.dwgArchive&&source.metadata.dwgOpeningRecovery!=='wall-openings-v4'){
+      if(source.sourceCad.format==='DWG'&&source.coordinateSystem.calibrationStatus==='CONFIRMED'&&typeof source.metadata.dwgPlanId==='string'&&source.metadata.dwgArchive&&source.metadata.dwgOpeningRecovery!=='wall-openings-v5'){
         try{const recovered=await json(await fetch(`/api/projects/${id}/openings`,{method:'POST'}));data.document=recovered.document;data.draftVersion=recovered.draftVersion;data.baseRevision=recovered.baseRevision}
         catch(error){recoveryError=error instanceof Error?error.message:String(error)}
       }
