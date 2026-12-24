@@ -1,0 +1,299 @@
+[
+  {
+    "id": "rack",
+    "name": "Rack de carvalho",
+    "category": "Sala",
+    "width": 1.8,
+    "depth": 0.398,
+    "modelUrl": "/assets/casa/rack.glb",
+    "price": null
+  },
+  {
+    "id": "tv",
+    "name": "TV 63″",
+    "category": "Sala",
+    "width": 1.4,
+    "depth": 0.0645,
+    "modelUrl": "/assets/casa/tv.glb",
+    "price": null
+  },
+  {
+    "id": "loveseat",
+    "name": "Sofá amplo de dois lugares",
+    "category": "Sala",
+    "width": 2.13,
+    "depth": 0.885,
+    "modelUrl": "/assets/casa/loveseat.glb",
+    "price": null
+  },
+  {
+    "id": "dinner",
+    "name": "Mesa para seis",
+    "category": "Sala",
+    "width": 1.8,
+    "depth": 0.86,
+    "modelUrl": "/assets/casa/dinner.glb",
+    "price": null
+  },
+  {
+    "id": "seat",
+    "name": "Cadeira de jantar",
+    "category": "Assentos",
+    "width": 0.405,
+    "depth": 0.418,
+    "modelUrl": "/assets/casa/seat.glb",
+    "price": null
+  },
+  {
+    "id": "stool",
+    "name": "Banqueta alta",
+    "category": "Assentos",
+    "width": 0.405,
+    "depth": 0.418,
+    "modelUrl": "/assets/casa/stool.glb",
+    "price": null
+  },
+  {
+    "id": "double-bed",
+    "name": "Cama de casal",
+    "category": "Quarto",
+    "width": 1.48,
+    "depth": 2.016,
+    "modelUrl": "/assets/casa/double-bed.glb",
+    "price": null
+  },
+  {
+    "id": "nightstand",
+    "name": "Criado-mudo",
+    "category": "Quarto",
+    "width": 0.39,
+    "depth": 0.418,
+    "modelUrl": "/assets/casa/nightstand.glb",
+    "price": null
+  },
+  {
+    "id": "wardrobe",
+    "name": "Armário organizador",
+    "category": "Quarto",
+    "width": 1.16,
+    "depth": 0.518,
+    "modelUrl": "/assets/casa/wardrobe.glb",
+    "price": null
+  },
+  {
+    "id": "desk",
+    "name": "Mesa de trabalho",
+    "category": "Escritório",
+    "width": 1.55,
+    "depth": 0.65,
+    "modelUrl": "/assets/casa/desk.glb",
+    "price": null
+  },
+  {
+    "id": "monitor",
+    "name": "Monitor",
+    "category": "Escritório",
+    "width": 0.524,
+    "depth": 0.184,
+    "modelUrl": "/assets/casa/monitor.glb",
+    "price": null
+  },
+  {
+    "id": "tower",
+    "name": "Computador desktop",
+    "category": "Escritório",
+    "width": 0.205,
+    "depth": 0.416,
+    "modelUrl": "/assets/casa/tower.glb",
+    "price": null
+  },
+  {
+    "id": "keys",
+    "name": "Teclado",
+    "category": "Escritório",
+    "width": 0.43,
+    "depth": 0.145,
+    "modelUrl": "/assets/casa/keys.glb",
+    "price": null
+  },
+  {
+    "id": "books",
+    "name": "Estante com livros e objetos",
+    "category": "Escritório",
+    "width": 0.812,
+    "depth": 0.28,
+    "modelUrl": "/assets/casa/books.glb",
+    "price": null
+  },
+  {
+    "id": "basin",
+    "name": "Pia e torneira",
+    "category": "Banheiro",
+    "width": 0.56,
+    "depth": 0.478,
+    "modelUrl": "/assets/casa/basin.glb",
+    "price": null
+  },
+  {
+    "id": "sink",
+    "name": "Pia de cozinha",
+    "category": "Serviço",
+    "width": 1.18,
+    "depth": 0.588,
+    "modelUrl": "/assets/casa/sink.glb",
+    "price": null
+  },
+  {
+    "id": "tank",
+    "name": "Tanque",
+    "category": "Serviço",
+    "width": 0.61,
+    "depth": 0.588,
+    "modelUrl": "/assets/casa/tank.glb",
+    "price": null
+  },
+  {
+    "id": "mirror",
+    "name": "Espelho circular",
+    "category": "Banheiro",
+    "width": 0.52,
+    "depth": 0.046,
+    "modelUrl": "/assets/casa/mirror.glb",
+    "price": null
+  },
+  {
+    "id": "toilet",
+    "name": "Vaso sanitário",
+    "category": "Banheiro",
+    "width": 0.38,
+    "depth": 0.6265,
+    "modelUrl": "/assets/casa/toilet.glb",
+    "price": null
+  },
+  {
+    "id": "screen",
+    "name": "Vidro do box",
+    "category": "Banheiro",
+    "width": 0.664,
+    "depth": 0.025,
+    "modelUrl": "/assets/casa/screen.glb",
+    "price": null
+  },
+  {
+    "id": "shower",
+    "name": "Chuveiro",
+    "category": "Banheiro",
+    "width": 0.244,
+    "depth": 0.467,
+    "modelUrl": "/assets/casa/shower.glb",
+    "price": null
+  },
+  {
+    "id": "base",
+    "name": "Balcão planejado",
+    "category": "Cozinha",
+    "width": 1.08,
+    "depth": 0.618,
+    "modelUrl": "/assets/casa/base.glb",
+    "price": null
+  },
+  {
+    "id": "upper",
+    "name": "Armário aéreo",
+    "category": "Cozinha",
+    "width": 1.36,
+    "depth": 0.368,
+    "modelUrl": "/assets/casa/upper.glb",
+    "price": null
+  },
+  {
+    "id": "island",
+    "name": "Ilha de cozinha",
+    "category": "Cozinha",
+    "width": 1.45,
+    "depth": 0.91,
+    "modelUrl": "/assets/casa/island.glb",
+    "price": null
+  },
+  {
+    "id": "hob",
+    "name": "Cooktop",
+    "category": "Cozinha",
+    "width": 0.6,
+    "depth": 0.49,
+    "modelUrl": "/assets/casa/hob.glb",
+    "price": null
+  },
+  {
+    "id": "washer",
+    "name": "Lavadora",
+    "category": "Eletrodomésticos",
+    "width": 0.58,
+    "depth": 0.59,
+    "modelUrl": "/assets/casa/washer.glb",
+    "price": null
+  },
+  {
+    "id": "oven",
+    "name": "Forno",
+    "category": "Eletrodomésticos",
+    "width": 0.58,
+    "depth": 0.6,
+    "modelUrl": "/assets/casa/oven.glb",
+    "price": null
+  },
+  {
+    "id": "dishwasher",
+    "name": "Lava-louças",
+    "category": "Eletrodomésticos",
+    "width": 0.58,
+    "depth": 0.6,
+    "modelUrl": "/assets/casa/dishwasher.glb",
+    "price": null
+  },
+  {
+    "id": "bench",
+    "name": "Bancada com painel de ferramentas",
+    "category": "Oficina",
+    "width": 1.87,
+    "depth": 0.625,
+    "modelUrl": "/assets/casa/bench.glb",
+    "price": null
+  },
+  {
+    "id": "scope",
+    "name": "Osciloscópio",
+    "category": "Oficina",
+    "width": 0.39,
+    "depth": 0.2875,
+    "modelUrl": "/assets/casa/scope.glb",
+    "price": null
+  },
+  {
+    "id": "vise",
+    "name": "Morsa de bancada",
+    "category": "Oficina",
+    "width": 0.23,
+    "depth": 0.385,
+    "modelUrl": "/assets/casa/vise.glb",
+    "price": null
+  },
+  {
+    "id": "shrub",
+    "name": "Folhagem de jardim",
+    "category": "Jardim",
+    "width": 0.5524,
+    "depth": 0.3178,
+    "modelUrl": "/assets/casa/shrub.glb",
+    "price": null
+  },
+  {
+    "id": "slider",
+    "name": "Portão deslizante",
+    "category": "Garagem",
+    "width": 2.7,
+    "depth": 0.145,
+    "modelUrl": "/assets/casa/slider.glb",
+    "price": null
+  }
+]

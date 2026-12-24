@@ -1,3 +1,4 @@
+import furniture from './furniture.json'
 import { z } from 'zod'
 import { documentSchema, asset, type ProjectDocument } from './model'
 
@@ -16,7 +17,8 @@ export type Operation = z.infer<typeof operation>
 
 export const catalog = [
   { id:'sofa', name:'Sofá de couro e madeira', category:'Sofás', width:2.1, depth:0.9, modelUrl:'/assets/sheen-sofa.glb', price:null },
-  { id:'chair', name:'Poltrona estofada', category:'Poltronas', width:0.85, depth:0.85, modelUrl:'/assets/sheen-chair.glb', price:null }
+  { id:'chair', name:'Poltrona estofada', category:'Poltronas', width:0.85, depth:0.85, modelUrl:'/assets/sheen-chair.glb', price:null },
+  ...furniture.filter(item=>item.id!=='slider')
 ] as const
 function inside(p:{x:number;z:number}, polygon:{x:number;y:number}[]) {
   if (polygon.length < 3) return false
