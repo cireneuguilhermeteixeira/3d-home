@@ -28,15 +28,16 @@ export function WalkControls({ scene, reset, active, onActiveChange }: {
 
   useEffect(() => {
     position.current = { ...spawn }
-    yaw.current = walkHeading(spawn, barriers)
+    yaw.current = scene.entry ? Math.PI : walkHeading(spawn, barriers)
     pitch.current = -0.22
+    if ("fov" in camera) camera.fov = 65
     camera.near = 0.05
     camera.far = 250
     camera.rotation.order = 'YXZ'
     camera.position.set(spawn.x, EYE_HEIGHT, worldZFromPlanY(spawn.y))
     camera.rotation.set(pitch.current, yaw.current, 0)
     camera.updateProjectionMatrix()
-  }, [camera, spawn, barriers, reset])
+  }, [camera, spawn, barriers, reset, scene.entry])
 
   useEffect(() => {
     const canvas = gl.domElement

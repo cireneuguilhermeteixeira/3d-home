@@ -29,6 +29,15 @@ export function buildBarriers(scene: Scene): Barrier[] {
     }
     add(cursor, length)
   }
+  // Oriented rectangular footprints keep the aisle between furniture usable.
+  for(const {center,footprint} of scene.elements??[]){
+    if(!center||!footprint)continue
+    const {width,depth,rotation}=footprint
+    const corner=(x:number,z:number)=>({x:center.x+x*Math.cos(rotation)-z*Math.sin(rotation),
+      y:center.y-x*Math.sin(rotation)-z*Math.cos(rotation)})
+    const points=[corner(-width/2,-depth/2),corner(width/2,-depth/2),corner(width/2,depth/2),corner(-width/2,depth/2)]
+    points.forEach((start,i)=>barriers.push({start,end:points[(i+1)%4],halfWidth:0}))
+  }
   const boundary = scene.site.boundary
   for (let i = 1; i < boundary.length; i++)
     barriers.push({ start: boundary[i - 1], end: boundary[i], halfWidth: 0.04 })
@@ -64,6 +73,7 @@ export function moveWithCollisions(from: Point, dx: number, dy: number, barriers
 }
 
 export function walkSpawn(scene: Scene, barriers: Barrier[]): Point {
+  if(scene.entry&&canStand(scene.entry,barriers,.22))return scene.entry
   const centers = scene.rooms
   const free = (point: Point) => canStand(point, barriers, 0.22) && scene.elements.every(element =>
     !element.center || Math.hypot(point.x - element.center.x, point.y - element.center.y) > (element.radius ?? 0.4) + 0.3)
@@ -73,6 +83,14 @@ export function walkSpawn(scene: Scene, barriers: Barrier[]): Point {
     x: (Math.min(...drawing.map(point => point.x)) + Math.max(...drawing.map(point => point.x))) / 2,
     y: (Math.min(...drawing.map(point => point.y)) + Math.max(...drawing.map(point => point.y))) / 2,
   } : { x: scene.site.width / 2, y: scene.site.depth / 2 })
+  // Imported plans without room labels often have the centroid inside a partition.
+  // Prefer a clear landing near the center before accepting a tight corner.
+  if(!centers.length){
+    for(let r=.25;r<=2;r+=.25)for(let i=0;i<16;i++){
+      const point={x:center.x+r*Math.cos(i*Math.PI/8),y:center.y+r*Math.sin(i*Math.PI/8)}
+      if(free(point)&&canStand(point,barriers,.95))return point
+    }
+  }
   for (let radius = 0.25; radius <= 2; radius += 0.25)
     for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
       const point = { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius }
@@ -92,7 +110,8 @@ export function walkHeading(spawn: Point, barriers: Barrier[]): number {
       distance = step * 0.15
     }
     if (distance < 1.2) continue
-    const score = -Math.abs(distance - 2.8) - i * 0.005
+    const width = [-.35,.35].filter(offset=>canStand({x:spawn.x-Math.sin(angle+offset)*2.15,y:spawn.y+Math.cos(angle+offset)*2.15},barriers,.25)).length
+    const score = Math.min(distance,4) + width*.65 - i * .005
     if (score > bestScore) { bestScore = score; best = angle }
   }
   return best

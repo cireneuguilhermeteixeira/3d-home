@@ -1,7 +1,10 @@
+import { SlidingGate } from './SlidingGate'
+import { Atmosphere, WetStone, useSurface } from './Atmosphere'
+import { ScaleFigure } from './ScaleFigure'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { OrbitControls } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
-import { BufferGeometry, Float32BufferAttribute, Object3D, OrthographicCamera, PerspectiveCamera, Shape } from 'three'
+import { DirectionalLight, BufferGeometry, Float32BufferAttribute, Object3D, OrthographicCamera, PerspectiveCamera, Shape } from 'three'
 import type { InstancedMesh } from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import type { AttentionPoint, Opening, Point, Scene, Wall } from '../types'
@@ -45,9 +48,9 @@ function CameraControls({ bounds, mode, reset }: { bounds: Bounds; mode: 'cad' |
     } else {
       const cam = camera as PerspectiveCamera
       cam.fov = 45; cam.aspect = aspect
-      const distance = Math.max(bounds.depth, bounds.width / aspect) * 1.5
+      const distance = Math.max(Math.hypot(bounds.depth,bounds.width)*.76, (bounds.width*.74+bounds.depth*.68)/aspect*1.35)
       cam.position.set(bounds.centerX + distance * 0.65,
-        Math.max(distance * 0.9, 4), worldZFromPlanY(bounds.centerY + distance * 0.7))
+        Math.max(distance * 0.73, 4), worldZFromPlanY(bounds.centerY + distance * 0.7))
       cam.up.set(0, 1, 0)
     }
     camera.lookAt(bounds.centerX, 0, worldZFromPlanY(bounds.centerY))
@@ -70,8 +73,9 @@ function siteShape(scene: Scene) {
     return result
 }
 
-function Floor3D({ scene }: { scene: Scene }) {
+function Floor3D({ scene,real }: { scene: Scene;real:boolean }) {
   const shape = useMemo(() => siteShape(scene), [scene])
+  if(real)return <WetStone shape={shape}/>
   return <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
     <shapeGeometry args={[shape]} /><meshStandardMaterial color="#e9edea" roughness={1} side={2} />
   </mesh>
@@ -130,7 +134,8 @@ export function blocksFor(walls: Wall[], openings: Opening[]): { blocks: Block[]
   return { blocks, openingCuts }
 }
 
-function BlockInstances({ blocks, color }: { blocks: Block[]; color: string }) {
+function BlockInstances({ blocks, color,real=false }: { blocks: Block[]; color: string;real?:boolean }) {
+  const plaster=useSurface('plaster')
   const ref = useRef<InstancedMesh>(null)
   useLayoutEffect(() => {
     if (!ref.current) return
@@ -149,19 +154,22 @@ function BlockInstances({ blocks, color }: { blocks: Block[]; color: string }) {
   }, [blocks])
   if (blocks.length === 0) return null
   return <instancedMesh ref={ref} args={[undefined, undefined, blocks.length]} castShadow receiveShadow>
-    <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color={color} roughness={0.82} />
+    <boxGeometry args={[1, 1, 1]} /><meshStandardMaterial color={color} bumpMap={real?plaster:null} bumpScale={.003} roughness={0.82} />
   </instancedMesh>
 }
 
-function Walls3D({ walls, openings, walking }: { walls: Wall[]; openings: Opening[]; walking: boolean }) {
+function Walls3D({ walls, openings, walking,real }: { walls: Wall[]; openings: Opening[]; walking: boolean;real:boolean }) {
+  const oak=useSurface('oak')
   const { blocks, openingCuts } = useMemo(() => blocksFor(walls, openings), [walls, openings])
+  const skirting=useMemo(()=>blocks.filter(b=>b.bottom===0).map(b=>({...b,thickness:b.thickness+.032,height:.095})),[blocks])
   const byColor = useMemo(() => {
     const groups = new Map<string, Block[]>()
     for (const block of blocks) groups.set(block.color, [...(groups.get(block.color) ?? []), block])
     return [...groups.entries()]
   }, [blocks])
   return <>
-    {byColor.map(([color, group]) => <BlockInstances key={color} blocks={group} color={color} />)}
+    {byColor.map(([color, group]) => <BlockInstances key={color} blocks={group} color={color} real={real} />)}
+    {real&&<BlockInstances blocks={skirting} color="#605044"/>}
     {openingCuts.map(({ wall, cut }) => {
       const station = (cut.start + cut.end) / 2
       const centerX = wall.start.x + (wall.end.x - wall.start.x) * station / wall.length
@@ -171,8 +179,12 @@ function Walls3D({ walls, openings, walking }: { walls: Wall[]; openings: Openin
       return <group key={cut.opening.id} position={[centerX, 0, worldZFromPlanY(centerY)]}
         rotation={[0, worldYawFromPlanSegment(wall.start, wall.end), 0]}>
         {cut.opening.type === 'WINDOW' ? <>
+          {real&&<>
+            <mesh position={[0,cut.sill-.022,0]} castShadow><boxGeometry args={[width+.07,.045,wall.thickness+.105]}/><meshStandardMaterial color="#bbb6a9" roughness={.38}/></mesh>
+            <mesh position={[0,cut.sill+mainHeight/2,0]}><boxGeometry args={[.034,mainHeight,.08]}/><meshStandardMaterial color="#374347" metalness={.65} roughness={.33}/></mesh>
+          </>}
           <mesh position={[0, cut.sill + mainHeight / 2, 0]}><boxGeometry args={[width - 0.06, mainHeight - 0.06, 0.025]} />
-            <meshStandardMaterial color="#83abb5" transparent opacity={0.38} depthWrite={false} /></mesh>
+            <meshStandardMaterial color="#83abb5" metalness={real?.48:0} roughness={real?.1:1} transparent opacity={0.38} depthWrite={false} /></mesh>
           {cut.opening.transomHeight && <mesh position={[0, cut.mainTop + cut.opening.transomHeight / 2, 0]}>
             <boxGeometry args={[width - 0.06, cut.opening.transomHeight - 0.03, 0.025]} />
             <meshStandardMaterial color="#91b8bf" transparent opacity={0.34} depthWrite={false} /></mesh>}
@@ -180,9 +192,9 @@ function Walls3D({ walls, openings, walking }: { walls: Wall[]; openings: Openin
         </> : <>
           <group position={walking ? [-width / 2 + 0.04, 0, 0] : [0, 0, 0]}
             rotation={walking ? [0, 1.2, 0] : [0, 0, 0]}>
-            <mesh position={walking ? [(width - 0.08) / 2, mainHeight / 2, -0.035] : [0, mainHeight / 2, -0.035]}>
+            <mesh castShadow={real} position={walking ? [(width - 0.08) / 2, mainHeight / 2, -0.035] : [0, mainHeight / 2, -0.035]}>
               <boxGeometry args={[width - 0.08, mainHeight - 0.06, 0.055]} />
-              <meshStandardMaterial color={cut.opening.subtype === 'WOODEN_DOOR' ? '#8a654b' : '#7c6858'} roughness={0.78} />
+              <meshStandardMaterial map={real?oak:null} bumpMap={real?oak:null} bumpScale={.004} color={real?'#c38b62':cut.opening.subtype === 'WOODEN_DOOR' ? '#8a654b' : '#7c6858'} roughness={0.78} />
             </mesh>
             <mesh position={walking ? [width - 0.18, Math.min(1.03, mainHeight / 2), -0.071] :
               [Math.max(0.08, width / 2 - 0.18), Math.min(1.03, mainHeight / 2), -0.071]}>
@@ -209,8 +221,9 @@ function OpeningFrame({ width, bottom, top, divider }: { width: number; bottom: 
   </>
 }
 
-function Gates3D({ openings }: { openings: Opening[] }) {
+function Gates3D({ openings,walking }: { openings: Opening[];walking:boolean }) {
   return <>{openings.filter(o => o.type === 'GATE' && o.spanStart && o.spanEnd && o.height).map(gate => {
+    if(gate.subtype==='SLIDING_GATE')return <SlidingGate key={gate.id} gate={gate} walking={walking}/>
     const a = gate.spanStart!, b = gate.spanEnd!, width = Math.hypot(b.x - a.x, b.y - a.y)
     return <group key={gate.id} position={[(a.x + b.x) / 2, 0, worldZFromPlanY((a.y + b.y) / 2)]}
       rotation={[0, worldYawFromPlanSegment(a, b), 0]}>
@@ -243,21 +256,39 @@ function DrawingLines3D({ scene, mode }: { scene: Scene; mode: 'cad' | '3d' }) {
   return <lineSegments geometry={geometry}><lineBasicMaterial color="#586c73" transparent opacity={mode === 'cad' ? 0.75 : 0.43} depthWrite={false} /></lineSegments>
 }
 
-export function HouseScene({ scene, mode, reset, attentionPoints, placing, onPick, onSelectPoint, walkActive, onWalkActiveChange }: {
-  scene: Scene; mode: 'cad' | '3d' | 'walk'; reset: number; attentionPoints: AttentionPoint[];
+export function HouseScene({ scene, mode,real=false, reset, attentionPoints, placing, onPick, onSelectPoint, walkActive, onWalkActiveChange }: {
+  scene: Scene; real?:boolean; mode: 'cad' | '3d' | 'walk'; reset: number; attentionPoints: AttentionPoint[];
   placing: boolean; onPick: (point: Point) => void; onSelectPoint: (id: string) => void;
   walkActive: boolean; onWalkActiveChange: (active: boolean) => void
 }) {
   const bounds = useMemo(() => boundsOf(scene), [scene])
+  const sun=useMemo(()=>{
+    const light=new DirectionalLight('#ffdbad',3.1)
+    const extent=Math.max(bounds.width,bounds.depth)*.65
+    light.castShadow=true
+    light.shadow.mapSize.set(1024,1024)
+    Object.assign(light.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,far:100})
+    light.shadow.camera.updateProjectionMatrix()
+    light.shadow.bias=-.00015
+    light.shadow.normalBias=.016
+    return light
+  },[bounds])
+  useEffect(()=>()=>sun.dispose(),[sun])
   return <>
-    <color attach="background" args={["#dfe5e5"]} />
+    <color attach="background" args={[real?'#aab7c3':'#dfe5e5']} />
+    {real?<><Atmosphere scene={scene} walking={mode==='walk'}/><ScaleFigure scene={scene}/>
+      <hemisphereLight args={['#daeaff','#aa8272',1.1]}/>
+      <object3D name="sunTarget" position={[bounds.centerX,0,-bounds.centerY]} ref={node=>{if(node)sun.target=node}}/>
+      <primitive object={sun} position={[bounds.centerX+16,14,-bounds.centerY+10]}/>
+    </>:<>
     <ambientLight intensity={0.9} />
     <directionalLight position={[bounds.centerX + 10, 24, worldZFromPlanY(bounds.centerY + 8)]} intensity={1.25}
       castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-30} shadow-camera-right={30}
       shadow-camera-top={35} shadow-camera-bottom={-35} shadow-bias={-0.0004} shadow-radius={3} />
-    {scene.site.boundary.length>=3 && <Floor3D scene={scene} />}
-    {mode !== 'cad' && <><Walls3D walls={scene.walls} openings={scene.openings} walking={mode === 'walk'} /><Gates3D openings={scene.openings} /></>}
-    {mode !== 'walk' && <DrawingLines3D scene={scene} mode={mode} />}
+    </>}
+    {scene.site.boundary.length>=3 && <Floor3D real={real} scene={scene} />}
+    {mode !== 'cad' && <><Walls3D real={real} walls={scene.walls} openings={scene.openings} walking={mode === 'walk'} /><Gates3D walking={mode==='walk'} openings={scene.openings} /></>}
+    {!real&&mode !== 'walk' && <DrawingLines3D scene={scene} mode={mode} />}
     {mode === 'cad' && placing && <PickPlane scene={scene} onPick={onPick} />}
     {mode === 'walk' ? <WalkControls scene={scene} reset={reset} active={walkActive} onActiveChange={onWalkActiveChange} /> :
       <CameraControls bounds={bounds} mode={mode} reset={reset} />}

@@ -32,3 +32,4 @@
 .viewer .survey-toggle{top:99px}
 .viewer .survey-toggle[aria-pressed=true]{background:#0a7186;color:white}
 .viewer .walk-entry-button{left:auto;right:16px;transform:none;max-width:65%;white-space:normal;bottom:78px}
+.viewer .lighting-toggle{top:58px;left:18px;right:auto;background:#1c3844;color:white;border-color:#ffffff40}
