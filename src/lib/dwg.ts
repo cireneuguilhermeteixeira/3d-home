@@ -137,7 +137,7 @@ export class DwgConverter implements CadConverter<ArrayBuffer> {
       applyDwgWallHeights(document,archive)
       addBlockOpenings(document,archive,selectedPlan.id,raw)
       integrateDwgOpeningsIntoWalls(document)
-      document.metadata.dwgOpeningRecovery='wall-openings-v5'
+      document.metadata.dwgOpeningRecovery='wall-openings-v6'
     }
     if(inferredMeters&&!reference)document.coordinateSystem.sourceUnit='inferred:m'
     document.sourceCad.format = 'DWG'

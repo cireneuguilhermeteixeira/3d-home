@@ -1,3 +1,4 @@
+import { furnishCasa } from './casa-interior'
 import type { Point,ProjectDocument } from './model'
 
 type Wall=ProjectDocument['walls'][number]
@@ -49,7 +50,20 @@ export function repairSurveyedFloor(doc:ProjectDocument){
     bridge(doc,id,a,b,t,o.sourceEntityIds,o)
   }
   // The paired inserts here are not a passage. Keep the masonry continuous.
-  doc.openings=doc.openings.filter(o=>!['1E85A8','1E85BB'].some(h=>o.id==='opening-'+prefix+h))
+  doc.openings=doc.openings.filter(o=>!['1E85A8','1E85BB','1E83B7'].some(h=>o.id==='opening-'+prefix+h))
+  fill('1E8374',1.58,9.87,1.58,10.24,.18)
+  fill('1E83CB',1.50,10.16,2.65,10.16,.18)
+  window('1E8330',point(2.65,10.16),point(4.41,10.16),.18)
+  fill('1E8327',4.41,10.16,5,10.16,.18)
+  fill('1E83EA',-2.66,10.13,-2.44,10.13,.20)
+  fill('1E831D',-2.51,10.02,-2.51,10.29,.13)
+  // Tracks sit inside the long walls so the panels can slide past the masonry.
+  for(const [id,left,right,y] of [['entrada',4.83,7.53,12.15],['garagem',5,7.63,10.36]] as const){
+    doc.openings.push({id:'opening-'+prefix+id,type:'GATE',wallId:null,center:point((left+right)/2,y),
+      width:right-left,height:2.2,sillHeight:0,positionAlongWall:null,sourceEntityIds:[],annotation:null,
+      properties:{association:'DWG_GATE',subtype:'SLIDING_GATE',entry:id==='entrada'?point(5.785,11.91):undefined,spanStart:point(left,y),spanEnd:point(right,y)}})
+  }
+  furnishCasa(doc)
   fill('1E85CE',4.74,-3.225,6.60,-3.225,.21)
   fill('1E83AF',4.735,-2.12,4.735,-3.36,.23)
   fill('1E85A6',4.80,-3.30,4.825,-6.53,.12)

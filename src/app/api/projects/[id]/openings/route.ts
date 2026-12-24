@@ -15,7 +15,7 @@ export async function POST(_:Request,{params}:{params:Promise<{id:string}>}){
     const archiveRef=document.metadata.dwgArchive as DwgArchiveReference|undefined
     const planId=document.metadata.dwgPlanId
     if(document.sourceCad.format!=='DWG'||!archiveRef||typeof planId!=='string')throw new Error('Planta DWG não disponível para recuperar esquadrias')
-    if(document.metadata.dwgOpeningRecovery==='wall-openings-v5')return Response.json({document,draftVersion:current.draftVersion,baseRevision:current.baseRevision})
+    if(document.metadata.dwgOpeningRecovery==='wall-openings-v6')return Response.json({document,draftVersion:current.draftVersion,baseRevision:current.baseRevision})
     const archive=unpackDwgArchive(await loadDwgArchiveBytes(id,archiveRef),archiveRef)
     const oldIds=new Set(document.openings.filter(opening=>opening.id.startsWith(`opening-${planId}/`)||
       String(opening.properties.association??'').startsWith('DWG_')).map(opening=>opening.id))
@@ -25,7 +25,7 @@ export async function POST(_:Request,{params}:{params:Promise<{id:string}>}){
     applyDwgWallHeights(document,archive)
     addBlockOpenings(document,archive,planId,projectDwgPlan(archive,planId))
     integrateDwgOpeningsIntoWalls(document)
-    document.metadata.dwgOpeningRecovery='wall-openings-v5'
+    document.metadata.dwgOpeningRecovery='wall-openings-v6'
     const draftVersion=await writeDraft(id,document,current.draftVersion,current.baseRevision)
     return Response.json({document,draftVersion,baseRevision:current.baseRevision})
   }catch(error){return failure(error)}
